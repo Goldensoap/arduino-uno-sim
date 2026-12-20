@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arduino Uno 本地浏览器仿真器 (avr8js + Wokwi Elements)</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- Top Control Header -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">UNO</div>
+          <div>
+            <h1>Arduino Uno 本地仿真器</h1>
+            <p class="subtitle">ATmega328P · 16 MHz · avr8js + @wokwi/elements (MIT)</p>
+          </div>
+        </div>
+
+        <div class="sim-controls">
+          <button id="btn-toggle-run" class="btn btn-primary" title="运行或暂停仿真 (空格)">
+            <span id="run-icon">▶</span> <span id="run-label">运行</span>
+          </button>
+          <button id="btn-reset" class="btn btn-secondary" title="硬件复位 ATmega328P">↻ 复位</button>
+          <div class="telemetry-pill" aria-live="polite">
+            <span id="status-dot" class="dot dot-paused"></span>
+            <span id="stat-state">已暂停</span>
+            <span class="sep">|</span>
+            <span>时间 <strong id="stat-time">0.00 s</strong></span>
+            <span class="sep">|</span>
+            <span>速率 <strong id="stat-speed">0%</strong></span>
+          </div>
+        </div>
+
+        <div class="file-controls">
+          <input id="hex-file-input" type="file" accept=".hex,.txt" hidden />
+          <button id="btn-load-file" class="btn btn-accent">📂 打开 .hex</button>
+          <button id="btn-paste-hex" class="btn btn-secondary">📋 粘贴 HEX</button>
+          <button id="btn-guide" class="btn btn-ghost">📖 如何导出 .hex？</button>
+        </div>
+      </header>
+
+      <!-- Firmware Status & Built-in Demo Bar -->
+      <section class="firmware-bar">
+        <div class="firmware-info">
+          <span class="badge badge-teal">当前固件</span>
+          <strong id="firmware-name">未加载</strong>
+          <span id="firmware-meta" class="muted"></span>
+          <button id="btn-view-ino" class="btn-link" hidden>查看参考 .ino 代码</button>
+        </div>
+        <div class="demo-chips">
+          <span class="muted">内置示例：</span>
+          <div id="demo-buttons" class="chip-group"></div>
+        </div>
+      </section>
+
+      <!-- Warning / Error Banner -->
+      <div id="notice-banner" class="notice-banner" hidden></div>
+
+      <!-- Main 2-Column Lab Layout -->
+      <main class="workspace">
+        <!-- Left: Uno Board + Peripherals -->
+        <section class="workbench-col">
+          <!-- Arduino Uno Stage -->
+          <div class="card board-card">
+            <div class="card-header">
+              <h2>Arduino Uno R3 开发板</h2>
+              <div class="board-hints">
+                <span class="muted">可拖拽任意 <code>.hex</code> 文件到页面直接烧录 · 点击板上红钮可硬件复位</span>
+              </div>
+            </div>
+
+            <div class="board-stage">
+              <div class="uno-wrapper">
+                <wokwi-arduino-uno id="uno-board"></wokwi-arduino-uno>
+              </div>
+              <div class="wiring-legend">
+                <div class="legend-title">当前外设接线表</div>
+                <div id="wiring-badges" class="wiring-badges"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Peripherals Rack -->
+          <div class="peripherals-grid">
+            <!-- LEDs Module -->
+            <div class="card peripheral-card">
+              <div class="card-header">
+                <h3>💡 LED 指示灯组（支持 PWM 调光）</h3>
+              </div>
+              <div class="leds-row">
+                <div class="led-slot" data-led-index="0">
+                  <wokwi-led id="led-0" color="red"></wokwi-led>
+                  <span class="led-name">红 LED</span>
+                  <select id="pin-led-0" class="pin-select" aria-label="红灯引脚"></select>
+                  <span id="val-led-0" class="metric-tag">LOW</span>
+                </div>
+                <div class="led-slot" data-led-index="1">
+                  <wokwi-led id="led-1" color="yellow"></wokwi-led>
+                  <span class="led-name">黄 LED</span>
+                  <select id="pin-led-1" class="pin-select" aria-label="黄灯引脚"></select>
+                  <span id="val-led-1" class="metric-tag">LOW</span>
+                </div>
+                <div class="led-slot" data-led-index="2">
+                  <wokwi-led id="led-2" color="green"></wokwi-led>
+                  <span class="led-name">绿 LED</span>
+                  <select id="pin-led-2" class="pin-select" aria-label="绿灯引脚"></select>
+                  <span id="val-led-2" class="metric-tag">LOW</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Pushbuttons Module -->
+            <div class="card peripheral-card">
+              <div class="card-header">
+                <h3>🔘 轻触按键（Ctrl+点击可锁定按住）</h3>
+              </div>
+              <div class="buttons-row">
+                <div class="button-slot">
+                  <wokwi-pushbutton id="btn-hw-0" color="red" label="BTN 1"></wokwi-pushbutton>
+                  <div class="slot-controls">
+                    <select id="pin-btn-0" class="pin-select" aria-label="按键1引脚"></select>
+                    <select id="mode-btn-0" class="mode-select" aria-label="按键1电平模式">
+                      <option value="pullup">上拉(按=LOW)</option>
+                      <option value="pulldown">下拉(按=HIGH)</option>
+                    </select>
+                  </div>
+                  <span id="val-btn-0" class="metric-tag">松开 · HIGH</span>
+                </div>
+                <div class="button-slot">
+                  <wokwi-pushbutton id="btn-hw-1" color="blue" label="BTN 2"></wokwi-pushbutton>
+                  <div class="slot-controls">
+                    <select id="pin-btn-1" class="pin-select" aria-label="按键2引脚"></select>
+                    <select id="mode-btn-1" class="mode-select" aria-label="按键2电平模式">
+                      <option value="pullup">上拉(按=LOW)</option>
+                      <option value="pulldown">下拉(按=HIGH)</option>
+                    </select>
+                  </div>
+                  <span id="val-btn-1" class="metric-tag">松开 · HIGH</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Potentiometer Module -->
+            <div class="card peripheral-card">
+              <div class="card-header">
+                <h3>🎚️ 模拟电位器（0 ~ 5V）</h3>
+                <select id="pin-pot" class="pin-select" aria-label="电位器引脚"></select>
+              </div>
+              <div class="pot-body">
+                <wokwi-potentiometer id="pot-el" min="0" max="1023" value="512"></wokwi-potentiometer>
+                <div class="pot-readout">
+                  <input id="pot-slider" type="range" min="0" max="1023" value="512" aria-label="电位器滑块" />
+                  <div class="pot-stats">
+                    <span>电压：<strong id="pot-volt">2.50 V</strong></span>
+                    <span>ADC：<strong id="pot-adc">512</strong> / 1023</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Servo Module -->
+            <div class="card peripheral-card">
+              <div class="card-header">
+                <h3>⚙️ 舵机 Servo（50Hz 脉宽）</h3>
+                <select id="pin-servo" class="pin-select" aria-label="舵机引脚"></select>
+              </div>
+              <div class="servo-body">
+                <div class="servo-scale">
+                  <wokwi-servo id="servo-el" angle="90" horn="single"></wokwi-servo>
+                </div>
+                <div class="servo-readout">
+                  <div class="big-metric"><span id="servo-angle">90</span>°</div>
+                  <div class="muted" id="servo-pulse">等待脉宽信号...</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Buzzer Module -->
+            <div class="card peripheral-card">
+              <div class="card-header">
+                <h3>🔊 无源蜂鸣器（tone() 发声）</h3>
+                <div class="inline-actions">
+                  <select id="pin-buzzer" class="pin-select" aria-label="蜂鸣器引脚"></select>
+                  <button id="btn-mute" class="btn btn-xs btn-secondary" title="静音或取消静音">🔊 有声</button>
+                </div>
+              </div>
+              <div class="buzzer-body">
+                <wokwi-buzzer id="buzzer-el"></wokwi-buzzer>
+                <div class="buzzer-readout">
+                  <div class="big-metric" id="buzzer-freq">静音</div>
+                  <div class="muted" id="buzzer-hint">检测到 30~12000Hz 方波自动发声</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- I2C LCD1602 Module -->
+            <div class="card peripheral-card lcd-card">
+              <div class="card-header">
+                <h3>📟 I2C LCD1602（A4/A5 · 0x27 / 0x3F）</h3>
+                <button id="btn-lcd-theme" class="btn btn-xs btn-secondary">切换蓝屏</button>
+              </div>
+              <div class="lcd-body">
+                <div class="lcd-scale">
+                  <wokwi-lcd1602 id="lcd-el" pins="i2c" background="green" color="black"></wokwi-lcd1602>
+                </div>
+                <div class="muted lcd-status" id="lcd-status">等待 I2C 数据（支持 LiquidCrystal_I2C）</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Serial Monitor + GPIO Inspector -->
+        <aside class="inspector-col">
+          <!-- Serial Monitor -->
+          <div class="card serial-card">
+            <div class="card-header">
+              <h2>💻 串口监视器（UART0）</h2>
+              <div class="inline-actions">
+                <span id="serial-baud" class="badge badge-dark">未启用</span>
+                <label class="check-label"><input id="chk-autoscroll" type="checkbox" checked /> 自动滚屏</label>
+                <label class="check-label"><input id="chk-timestamp" type="checkbox" /> 时间戳</label>
+                <button id="btn-clear-serial" class="btn btn-xs btn-secondary">清空</button>
+              </div>
+            </div>
+
+            <pre id="serial-output" class="serial-output" aria-live="polite"></pre>
+
+            <form id="serial-form" class="serial-input-row">
+              <input
+                id="serial-input"
+                type="text"
+                placeholder="发送给 Serial.read() 的文本（回车发送）"
+                autocomplete="off"
+              />
+              <select id="serial-eol" aria-label="换行符">
+                <option value="lf">LF (\n)</option>
+                <option value="crlf" selected>CRLF (\r\n)</option>
+                <option value="none">无换行</option>
+              </select>
+              <button type="submit" class="btn btn-primary btn-sm">发送</button>
+            </form>
+          </div>
+
+          <!-- Full GPIO Pin State Table -->
+          <div class="card pins-card">
+            <div class="card-header">
+              <h2>🔎 全引脚实时监视（D0~D13 / A0~A5）</h2>
+              <span class="muted">快速排查 pinMode / 电平 / PWM</span>
+            </div>
+            <div id="pin-table" class="pin-grid"></div>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <!-- Drag & Drop Overlay -->
+    <div id="drop-overlay" class="drop-overlay" hidden>
+      <div class="drop-box">
+        <div class="drop-icon">⚡</div>
+        <h2>松开鼠标，立即烧录 .hex 到 Arduino Uno</h2>
+        <p>支持 Arduino IDE 导出的 <code>.ino.hex</code> 与 <code>.ino.with_bootloader.hex</code></p>
+      </div>
+    </div>
+
+    <!-- Modal: Arduino IDE Export Guide -->
+    <div id="modal-guide" class="modal-backdrop" hidden>
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h2>📖 如何用 Arduino IDE 导出 .hex 文件？</h2>
+          <button class="modal-close" data-close="modal-guide" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-body guide-content">
+          <div class="guide-step">
+            <span class="step-num">1</span>
+            <div>
+              <strong>选择开发板为 Arduino Uno</strong>
+              <p>在 Arduino IDE 顶部或 <code>工具 → 开发板</code> 中选择 <strong>Arduino AVR Boards → Arduino Uno</strong>（芯片为 ATmega328P，无需连接真实开发板）。</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="step-num">2</span>
+            <div>
+              <strong>导出已编译的二进制文件</strong>
+              <p>点击菜单栏 <strong>项目（Sketch）→ 导出已编译的二进制文件（Export Compiled Binary）</strong>，或直接按快捷键 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd>。</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="step-num">3</span>
+            <div>
+              <strong>找到生成的 .hex 文件</strong>
+              <ul>
+                <li><strong>Arduino IDE 2.x</strong>：在草图（Sketch）文件夹内的 <code>build/arduino.avr.uno/</code> 目录下，找到 <code>你的项目名.ino.hex</code>。</li>
+                <li><strong>Arduino IDE 1.8.x</strong>：直接生成在草图文件夹同级目录下，名为 <code>你的项目名.ino.standard.hex</code>。</li>
+              </ul>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="step-num">4</span>
+            <div>
+              <strong>拖入本网页即可仿真</strong>
+              <p>把 <code>.hex</code> 文件直接拖拽到本页面任意位置，或点击右上角「打开 .hex」按钮即可立即运行，并可按需修改每个外设对应的引脚号。</p>
+            </div>
+          </div>
+          <div class="guide-note">
+            <strong>💡 教学提示：</strong>本仿真器在浏览器本地运行真实 ATmega328P 指令，<strong>无需联网、不上传任何学生代码</strong>。支持 <code>digitalWrite/Read</code>、<code>INPUT_PULLUP</code>、<code>analogRead</code>、<code>analogWrite (PWM)</code>、<code>Serial</code>、<code>Servo</code>、<code>tone()</code>、<code>Wire/LiquidCrystal_I2C (0x27/0x3F)</code>、<code>EEPROM</code> 与外部中断。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Paste HEX -->
+    <div id="modal-paste" class="modal-backdrop" hidden>
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h2>📋 直接粘贴 Intel HEX 内容</h2>
+          <button class="modal-close" data-close="modal-paste" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-body">
+          <textarea
+            id="paste-hex-textarea"
+            rows="12"
+            placeholder=":100000000C9434000C944E00...&#10;:00000001FF"
+            spellcheck="false"
+          ></textarea>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" data-close="modal-paste">取消</button>
+            <button id="btn-confirm-paste" class="btn btn-primary">解析并烧录运行</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: View Reference .ino Code -->
+    <div id="modal-ino" class="modal-backdrop" hidden>
+      <div class="modal-dialog modal-wide">
+        <div class="modal-header">
+          <h2 id="modal-ino-title">参考 Arduino 代码 (.ino)</h2>
+          <button class="modal-close" data-close="modal-ino" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-body">
+          <p class="muted" style="margin-top:0">以下代码与当前内置 .hex 演示功能等效，学生可直接复制到 Arduino IDE 中学习、修改并重新导出 .hex 验证：</p>
+          <pre id="modal-ino-code" class="code-viewer"></pre>
+          <div class="modal-footer">
+            <button id="btn-copy-ino" class="btn btn-secondary">复制代码</button>
+            <button class="btn btn-primary" data-close="modal-ino">关闭</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
